@@ -5,6 +5,7 @@ var CONFIG = {
   phone: '201014935943',    // الرقم الافتراضي (الرئيسية والخصوصية والشكر). كل صفحة مشروع ليها رقمها في data-phone على الـ body
   whatsapp: '201225558122', // نفس المبدأ: data-whatsapp على الـ body بيغلب القيمة دي
   leadsDestination: 'whatsapp', // 'whatsapp' | 'sheet'
+  leadEndpoint: '/api/lead.php', // Hostinger PHP: يبعت الإيميل (Resend) ويسجّل في الشيت
   sheetEndpoint: 'https://script.google.com/macros/s/AKfycbyOAyUqGSK5Z-FpbEuyp2SMbYnuYvl1yG8N7bgieu1J0Oli4hmHkuB0Cc6ToshN8HXgkQ/exec',  // رابط Google Apps Script (Web app URL) لفورم تسجيل البيانات اللي بيسجل في الشيت
   cookieBannerSeconds: 8
 };
@@ -155,52 +156,103 @@ var CONFIG = {
     });
   }
 
-  /* ---------- 4b. Registration form → Google Sheet ---------- */
-  var sform = document.getElementById('lp-sheet-form');
-  if (sform) {
-    var scc = sform.querySelector('.lp-cc');
-    fillCC(scc);
-    sform.addEventListener('submit', function (e) {
+  /* ---------- 4b. Registration forms → Google Sheet (+ email via Apps Script/Resend) ---------- */
+  function bindSheetForm(f, getExtra, source) {
+    var ccSel = f.querySelector('.lp-cc');
+    fillCC(ccSel);
+    f.addEventListener('submit', function (e) {
       e.preventDefault();
-      if (sform.querySelector('.lp-hp input').value) return; // honeypot
-      var nameF = sform.querySelector('[data-field="name"]');
-      var phoneF = sform.querySelector('[data-field="phone"]');
-      var name = sform.name_full.value.trim();
-      var code = scc.value;
-      var num = normalize(code, sform.phone_local.value);
+      if (f.querySelector('.lp-hp input').value) return; // honeypot
+      var nameF = f.querySelector('[data-field="name"]');
+      var phoneF = f.querySelector('[data-field="phone"]');
+      var name = f.name_full.value.trim();
+      var code = ccSel.value;
+      var num = normalize(code, f.phone_local.value);
       var okName = name.length >= 2, okPhone = validPhone(code, num);
       setInvalid(nameF, !okName); setInvalid(phoneF, !okPhone);
       if (!okName || !okPhone) return;
 
-      var fail = sform.querySelector('.lp-form__fail');
-      var btn = sform.querySelector('button[type="submit"]');
+      var fail = f.querySelector('.lp-form__fail');
+      var btn = f.querySelector('button[type="submit"]');
       function showFail() {
         btn.disabled = false; btn.textContent = btn.getAttribute('data-label');
         if (fail) { fail.hidden = false; fail.querySelector('a').setAttribute('href', waUrl(PAGE.waText)); }
       }
-      if (!CONFIG.sheetEndpoint) { btn.setAttribute('data-label', btn.textContent); showFail(); return; }
-      btn.disabled = true; btn.setAttribute('data-label', btn.textContent); btn.textContent = 'جارٍ الإرسال…';
+      btn.setAttribute('data-label', btn.textContent);
+      btn.disabled = true; btn.textContent = 'جارٍ الإرسال…';
       if (fail) fail.hidden = true;
 
-      var projSel = sform.querySelector('select[name="project"]');
       var data = {
         time: new Date().toISOString(), name: name, phone: '+' + code + num,
-        project: projSel ? projSel.value : PAGE.project, page: location.href.split('?')[0], page_type: PAGE.type
+        project: PAGE.project, unit_type: '', form: source,
+        page: location.href.split('?')[0], page_type: PAGE.type
       };
+      var extra = getExtra ? getExtra() : {};
+      for (var x in extra) if (extra[x]) data[x] = extra[x];
       PARAMS.forEach(function (p) { data[p] = getParam(p); });
       var fd = new FormData(); for (var k in data) fd.append(k, data[k]);
-      // no-cors: Apps Script لا يرجّع CORS headers ثابتة؛ أي فشل شبكة بيروح للـ catch
-      fetch(CONFIG.sheetEndpoint, { method: 'POST', body: fd, mode: 'no-cors' })
-        .then(function () {
-          try { sessionStorage.setItem('lp_lead_project', data.project); } catch (e) {}
-          location.href = '/thank-you.html';
-        })
-        .catch(showFail);
+      function done() {
+        try {
+          sessionStorage.setItem('lp_lead_project', data.project);
+          sessionStorage.setItem('lp_return_url', location.href.split('#')[0]);
+        } catch (e) {}
+        location.href = '/thank-you.html';
+      }
+      // احتياطي: لو lead.php مش متاح، نسجّل في الشيت مباشرة (no-cors)
+      function direct() {
+        if (!CONFIG.sheetEndpoint) return showFail();
+        fetch(CONFIG.sheetEndpoint, { method: 'POST', body: fd, mode: 'no-cors' }).then(done).catch(showFail);
+      }
+      if (!CONFIG.leadEndpoint) return direct();
+      fetch(CONFIG.leadEndpoint, { method: 'POST', body: fd, credentials: 'same-origin' })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (r.ok && j.ok) done(); else if (r.status === 422 || r.status === 429) showFail(); else direct(); }); })
+        .catch(direct);
     });
+  }
+
+  var sform = document.getElementById('lp-sheet-form');
+  if (sform) bindSheetForm(sform, function () {
+    var sel = sform.querySelector('select[name="project"]');
+    return { project: sel ? sel.value : '' };
+  }, 'register_section');
+
+  /* ---------- 4c. Unit-type popup (chips) ---------- */
+  var modal = document.getElementById('lp-modal');
+  if (modal) {
+    var mform = modal.querySelector('form');
+    var lastFocus = null;
+    function openModal(project, unit) {
+      mform.project.value = project; mform.unit_type.value = unit;
+      modal.querySelector('[data-m-unit]').textContent = unit;
+      modal.querySelector('[data-m-project]').textContent = project;
+      lastFocus = document.activeElement;
+      modal.hidden = false; document.documentElement.classList.add('lp-noscroll');
+      requestAnimationFrame(function () { modal.classList.add('is-open'); mform.name_full.focus(); });
+      track('unit_popup_open', { lead_project: project, unit_type: unit });
+    }
+    function closeModal() {
+      modal.classList.remove('is-open'); document.documentElement.classList.remove('lp-noscroll');
+      setTimeout(function () { modal.hidden = true; }, 200);
+      if (lastFocus) lastFocus.focus();
+    }
+    document.querySelectorAll('[data-unit-pop]').forEach(function (b) {
+      b.addEventListener('click', function () { openModal(b.getAttribute('data-project'), b.getAttribute('data-unit')); });
+    });
+    modal.addEventListener('click', function (e) { if (e.target.closest('[data-m-close]')) closeModal(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !modal.hidden) closeModal(); });
+    bindSheetForm(mform, function () { return { project: mform.project.value, unit_type: mform.unit_type.value }; }, 'unit_popup');
   }
 
   /* ---------- 5. Thank-you page (sheet destination) ---------- */
   if (PAGE.type === 'thank-you') {
+    var back = document.querySelector('[data-back]');
+    if (back) {
+      var ret = '';
+      try { ret = sessionStorage.getItem('lp_return_url') || ''; } catch (e) {}
+      if (!ret && document.referrer) ret = document.referrer;
+      try { if (ret && new URL(ret).host !== location.host) ret = ''; } catch (e) { ret = ''; }
+      if (ret && ret.indexOf('/thank-you') === -1) back.setAttribute('href', ret);
+    }
     try { if (!sessionStorage.getItem('lp_lead_sent')) { sessionStorage.setItem('lp_lead_sent', '1'); track('generate_lead', { lead_project: sessionStorage.getItem('lp_lead_project') || '', lead_source: 'sheet_form' }); } } catch (e) {}
   }
 

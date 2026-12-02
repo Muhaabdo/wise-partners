@@ -1,0 +1,10 @@
+# config.php ميتفتحش من المتصفح أبدًا
+<Files "config.php">
+  Require all denied
+</Files>
+<Files "config.sample.php">
+  Require all denied
+</Files>
+<FilesMatch "\.(json|log|txt)$">
+  Require all denied
+</FilesMatch>
