@@ -66,20 +66,109 @@ var CONFIG = {
   });
 
   /* ---------- 4. Lead form ---------- */
-  var COUNTRIES = [
-    ['EG', '20', '🇪🇬'], ['SA', '966', '🇸🇦'], ['AE', '971', '🇦🇪'], ['KW', '965', '🇰🇼'], ['QA', '974', '🇶🇦'],
-    ['BH', '973', '🇧🇭'], ['OM', '968', '🇴🇲'], ['JO', '962', '🇯🇴'], ['LB', '961', '🇱🇧'], ['IQ', '964', '🇮🇶'],
-    ['LY', '218', '🇱🇾'], ['SD', '249', '🇸🇩'], ['MA', '212', '🇲🇦'], ['DZ', '213', '🇩🇿'], ['TN', '216', '🇹🇳'],
-    ['US', '1', '🇺🇸'], ['GB', '44', '🇬🇧'], ['CA', '1', '🇨🇦'], ['DE', '49', '🇩🇪'], ['FR', '33', '🇫🇷'],
-    ['IT', '39', '🇮🇹'], ['NL', '31', '🇳🇱'], ['TR', '90', '🇹🇷'], ['AU', '61', '🇦🇺']
-  ];
+  // كل الدول: ISO + كود الاتصال. الأسماء بتتولد بالعربي والإنجليزي من المتصفح (Intl.DisplayNames)
+  var CC_RAW = 'EG20 SA966 AE971 KW965 QA974 BH973 OM968 JO962 LB961 IQ964 LY218 SD249 MA212 DZ213 TN216 PS970 SY963 YE967 ' +
+    'AF93 AX358 AL355 AS1684 AD376 AO244 AI1264 AG1268 AR54 AM374 AW297 AU61 AT43 AZ994 BS1242 BD880 BB1246 BY375 BE32 BZ501 ' +
+    'BJ229 BM1441 BT975 BO591 BA387 BW267 BR55 IO246 VG1284 BN673 BG359 BF226 BI257 KH855 CM237 CA1 CV238 BQ599 KY1345 CF236 ' +
+    'TD235 CL56 CN86 CX61 CC61 CO57 KM269 CG242 CD243 CK682 CR506 CI225 HR385 CU53 CW599 CY357 CZ420 DK45 DJ253 DM1767 DO1809 ' +
+    'EC593 SV503 GQ240 ER291 EE372 SZ268 ET251 FK500 FO298 FJ679 FI358 FR33 GF594 PF689 GA241 GM220 GE995 DE49 GH233 GI350 GR30 ' +
+    'GL299 GD1473 GP590 GU1671 GT502 GG44 GN224 GW245 GY592 HT509 HN504 HK852 HU36 IS354 IN91 ID62 IR98 IE353 IM44 IL972 IT39 ' +
+    'JM1876 JP81 JE44 KZ7 KE254 KI686 XK383 KG996 LA856 LV371 LS266 LR231 LI423 LT370 LU352 MO853 MG261 MW265 MY60 MV960 ML223 ' +
+    'MT356 MH692 MQ596 MR222 MU230 YT262 MX52 FM691 MD373 MC377 MN976 ME382 MS1664 MZ258 MM95 NA264 NR674 NP977 NL31 NC687 NZ64 ' +
+    'NI505 NE227 NG234 NU683 NF672 KP850 MK389 MP1670 NO47 PK92 PW680 PA507 PG675 PY595 PE51 PH63 PL48 PT351 PR1787 RE262 RO40 ' +
+    'RU7 RW250 BL590 SH290 KN1869 LC1758 MF590 PM508 VC1784 WS685 SM378 ST239 SN221 RS381 SC248 SL232 SG65 SX1721 SK421 SI386 ' +
+    'SB677 SO252 ZA27 KR82 SS211 ES34 LK94 SR597 SJ47 SE46 CH41 TW886 TJ992 TZ255 TH66 TL670 TG228 TK690 TO676 TT1868 TR90 TM993 ' +
+    'TC1649 TV688 UG256 UA380 GB44 US1 UY598 VI1340 UZ998 VU678 VA39 VE58 VN84 WF681 EH212 ZM260 ZW263';
+  var TOP_CC = 18; // أول 18 (مصر والخليج والدول العربية) بيظهروا فوق
+  function flagOf(iso) { return String.fromCodePoint.apply(null, iso.split('').map(function (c) { return 127397 + c.charCodeAt(0); })); }
+  var dnAr = null, dnEn = null;
+  try { dnAr = new Intl.DisplayNames(['ar'], { type: 'region' }); dnEn = new Intl.DisplayNames(['en'], { type: 'region' }); } catch (e) {}
+  var COUNTRIES = CC_RAW.split(' ').map(function (t) {
+    var iso = t.slice(0, 2), code = t.slice(2);
+    var ar = '', en = '';
+    try { ar = dnAr ? dnAr.of(iso) : ''; en = dnEn ? dnEn.of(iso) : ''; } catch (e) {}
+    return { iso: iso, code: code, flag: flagOf(iso), ar: ar || iso, en: en || iso };
+  });
+  (function () {
+    var top = COUNTRIES.slice(0, TOP_CC), rest = COUNTRIES.slice(TOP_CC);
+    rest.sort(function (a, b) { return a.ar.localeCompare(b.ar, 'ar'); });
+    COUNTRIES = top.concat(rest);
+  })();
+  function norm(t) { return String(t).toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[\s+\-]/g, ''); }
+
   function fillCC(sel) {
     COUNTRIES.forEach(function (c) {
       var o = document.createElement('option');
-      o.value = c[1]; o.textContent = c[2] + ' +' + c[1]; o.setAttribute('data-iso', c[0]);
+      o.value = c.code; o.textContent = c.flag + ' +' + c.code; o.setAttribute('data-iso', c.iso);
       sel.appendChild(o);
     });
     sel.value = '20';
+    enhanceCC(sel);
+  }
+
+  // Combobox بحث فوق الـ select (الـ select فاضل هو اللي بيتقري منه الكود)
+  function enhanceCC(sel) {
+    var box = document.createElement('div'); box.className = 'lp-cc-box';
+    var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'lp-cc-btn';
+    btn.setAttribute('aria-haspopup', 'listbox'); btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-label', 'كود الدولة');
+    var pop = document.createElement('div'); pop.className = 'lp-cc-pop'; pop.hidden = true; pop.dir = 'rtl';
+    var q = document.createElement('input'); q.type = 'search'; q.className = 'lp-cc-q';
+    q.placeholder = 'ابحث باسم الدولة أو الكود'; q.setAttribute('autocomplete', 'off'); q.setAttribute('aria-label', 'ابحث عن الدولة');
+    var ul = document.createElement('ul'); ul.className = 'lp-cc-list'; ul.setAttribute('role', 'listbox');
+    pop.appendChild(q); pop.appendChild(ul);
+    sel.parentNode.insertBefore(box, sel);
+    box.appendChild(btn); box.appendChild(pop); box.appendChild(sel);
+    sel.classList.add('lp-cc-native'); sel.tabIndex = -1; sel.setAttribute('aria-hidden', 'true');
+    var iso = 'EG', active = -1, shown = [];
+
+    function show() {
+      var c = COUNTRIES.filter(function (x) { return x.iso === iso; })[0] || COUNTRIES[0];
+      btn.innerHTML = '<span class="lp-cc-flag">' + c.flag + '</span><span class="lp-cc-code">+' + c.code + '</span><span class="lp-cc-caret" aria-hidden="true"></span>';
+    }
+    function render() {
+      var t = norm(q.value), digits = q.value.replace(/\D/g, '');
+      shown = COUNTRIES.filter(function (c) {
+        if (!t) return true;
+        if (digits && c.code.indexOf(digits) === 0) return true;
+        return norm(c.ar).indexOf(t) !== -1 || norm(c.en).indexOf(t) !== -1 || c.iso.toLowerCase() === t;
+      });
+      active = shown.length ? 0 : -1;
+      ul.innerHTML = shown.length ? shown.map(function (c, i) {
+        return '<li role="option" data-i="' + i + '" class="' + (c.iso === iso ? 'is-sel ' : '') + (i === active ? 'is-act' : '') + '">' +
+          '<span class="lp-cc-flag">' + c.flag + '</span><span class="lp-cc-name">' + c.ar + '</span><span class="lp-cc-dial" dir="ltr">+' + c.code + '</span></li>';
+      }).join('') : '<li class="lp-cc-empty">مفيش نتائج</li>';
+    }
+    function setAct(i) {
+      var lis = ul.querySelectorAll('li[data-i]'); if (!lis.length) return;
+      active = (i + lis.length) % lis.length;
+      lis.forEach(function (li, k) { li.classList.toggle('is-act', k === active); });
+      lis[active].scrollIntoView({ block: 'nearest' });
+    }
+    function open() {
+      pop.hidden = false; btn.setAttribute('aria-expanded', 'true'); q.value = ''; render();
+      var cur = ul.querySelector('.is-sel'); if (cur) cur.scrollIntoView({ block: 'nearest' });
+      setTimeout(function () { q.focus(); }, 0);
+    }
+    function close(focusBtn) { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); if (focusBtn) btn.focus(); }
+    function choose(c) {
+      iso = c.iso; sel.value = c.code; show(); close(true);
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    btn.addEventListener('click', function () { pop.hidden ? open() : close(); });
+    q.addEventListener('input', render);
+    q.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); setAct(active + 1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); setAct(active - 1); }
+      else if (e.key === 'Enter') { e.preventDefault(); if (shown[active]) choose(shown[active]); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true); }
+    });
+    ul.addEventListener('click', function (e) {
+      var li = e.target.closest('li[data-i]'); if (li) choose(shown[+li.getAttribute('data-i')]);
+    });
+    document.addEventListener('click', function (e) { if (!pop.hidden && !box.contains(e.target)) close(); });
+    if (sel.form) sel.form.addEventListener('reset', function () { setTimeout(function () { iso = 'EG'; sel.value = '20'; show(); }, 0); });
+    show();
   }
   function normalize(cc, raw) {
     var n = String(raw).replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/[^\d]/g, '');

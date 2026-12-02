@@ -393,3 +393,23 @@ button,input,select{font:inherit}
 /* ===== v4: floating CTA bar appears only after the hero ===== */
 .lp-sticky{transform:translateY(115%);visibility:hidden;transition:transform .25s ease,visibility 0s linear .25s}
 .lp-sticky.is-visible{transform:none;visibility:visible;transition:transform .25s ease,visibility 0s}
+
+/* ===== v5: searchable country-code picker ===== */
+.lp-cc-native{display:none!important}
+.lp-cc-box{position:relative;min-width:0}
+.lp-cc-btn{width:100%;min-height:48px;display:flex;align-items:center;gap:8px;padding-inline:12px;border-radius:var(--lp-radius-sm);border:1px solid transparent;background:var(--lp-white);color:var(--lp-ink);font:inherit;font-size:16px;cursor:pointer;direction:ltr;text-align:left}
+.lp-cc-btn:focus-visible{outline:3px solid var(--lp-amber);outline-offset:1px}
+.lp-cc-flag{font-size:1.15em;line-height:1}
+.lp-cc-code{flex:1;font-weight:700}
+.lp-cc-caret{width:7px;height:7px;border-inline-end:2px solid currentColor;border-block-end:2px solid currentColor;transform:rotate(45deg) translateY(-2px);opacity:.6}
+.lp-reg .lp-cc-btn,.lp-modal .lp-cc-btn{border-color:var(--lp-line);background:var(--lp-bg-alt)}
+.lp-cc-pop{position:absolute;left:0;right:auto;inset-block-start:calc(100% + 6px);z-index:40;width:min(300px,calc(100vw - 32px));background:var(--lp-white);border:1px solid var(--lp-line);border-radius:12px;box-shadow:0 14px 34px rgba(10,36,114,.18);padding:8px;text-align:right}
+.lp-cc-q{width:100%;min-height:42px;padding-inline:12px;border:1px solid var(--lp-line);border-radius:8px;font:inherit;font-size:16px;color:var(--lp-ink);background:var(--lp-bg-alt)}
+.lp-cc-q:focus{outline:2px solid var(--lp-amber);outline-offset:0}
+.lp-cc-list{list-style:none;margin:6px 0 0;padding:0;max-height:240px;overflow:auto;overscroll-behavior:contain}
+.lp-cc-list li{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;cursor:pointer;color:var(--lp-ink);font-size:.95rem}
+.lp-cc-list li.is-act,.lp-cc-list li:hover{background:var(--lp-navy-soft)}
+.lp-cc-list li.is-sel{font-weight:700;color:var(--lp-navy)}
+.lp-cc-name{flex:1}
+.lp-cc-dial{color:var(--lp-muted);font-size:.88rem}
+.lp-cc-list .lp-cc-empty{cursor:default;color:var(--lp-muted);justify-content:center}
