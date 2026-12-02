@@ -388,4 +388,7 @@ button,input,select{font:inherit}
 .lp-modal .lp-form__note a{color:var(--lp-navy)}
 .lp-modal .lp-form__fail{color:#C0392B;font-size:.9rem}
 .lp-modal .lp-form__fail a{color:var(--lp-navy);font-weight:700}
-@media (min-width:1024px){.lp-pages{grid-template-columns:repeat(3,1fr)}}
+
+/* ===== v4: floating CTA bar appears only after the hero ===== */
+.lp-sticky{transform:translateY(115%);visibility:hidden;transition:transform .25s ease,visibility 0s linear .25s}
+.lp-sticky.is-visible{transform:none;visibility:visible;transition:transform .25s ease,visibility 0s}

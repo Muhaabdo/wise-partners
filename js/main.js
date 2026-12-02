@@ -5,7 +5,7 @@ var CONFIG = {
   phone: '201014935943',    // الرقم الافتراضي (الرئيسية والخصوصية والشكر). كل صفحة مشروع ليها رقمها في data-phone على الـ body
   whatsapp: '201225558122', // نفس المبدأ: data-whatsapp على الـ body بيغلب القيمة دي
   leadsDestination: 'whatsapp', // 'whatsapp' | 'sheet'
-  leadEndpoint: '/api/lead.php', // Hostinger PHP: يبعت الإيميل (Resend) ويسجّل في الشيت
+  leadEndpoint: '/api/lead', // Vercel function: يبعت الإيميل (Resend) ويسجّل في الشيت
   sheetEndpoint: 'https://script.google.com/macros/s/AKfycbyOAyUqGSK5Z-FpbEuyp2SMbYnuYvl1yG8N7bgieu1J0Oli4hmHkuB0Cc6ToshN8HXgkQ/exec',  // رابط Google Apps Script (Web app URL) لفورم تسجيل البيانات اللي بيسجل في الشيت
   cookieBannerSeconds: 8
 };
@@ -190,7 +190,7 @@ var CONFIG = {
       var extra = getExtra ? getExtra() : {};
       for (var x in extra) if (extra[x]) data[x] = extra[x];
       PARAMS.forEach(function (p) { data[p] = getParam(p); });
-      var fd = new FormData(); for (var k in data) fd.append(k, data[k]);
+      var fd = new URLSearchParams(); for (var k in data) fd.append(k, data[k]);
       function done() {
         try {
           sessionStorage.setItem('lp_lead_project', data.project);
@@ -198,7 +198,7 @@ var CONFIG = {
         } catch (e) {}
         location.href = '/thank-you.html';
       }
-      // احتياطي: لو lead.php مش متاح، نسجّل في الشيت مباشرة (no-cors)
+      // احتياطي: لو /api/lead مش متاح، نسجّل في الشيت مباشرة (no-cors)
       function direct() {
         if (!CONFIG.sheetEndpoint) return showFail();
         fetch(CONFIG.sheetEndpoint, { method: 'POST', body: fd, mode: 'no-cors' }).then(done).catch(showFail);
@@ -298,6 +298,16 @@ var CONFIG = {
         lastY = y; ticking = false;
       });
     }, { passive: true });
+  }
+
+  /* ---------- 8b. Floating CTA bar: يظهر بعد ما الهيرو يخلص ---------- */
+  var sticky = document.querySelector('.lp-sticky');
+  if (sticky) {
+    var sHero = document.querySelector('.lp-hero, .lp-legal-hero');
+    if (!sHero || !('IntersectionObserver' in window)) sticky.classList.add('is-visible');
+    else new IntersectionObserver(function (en) {
+      sticky.classList.toggle('is-visible', !en[0].isIntersecting && en[0].boundingClientRect.top < 0);
+    }).observe(sHero);
   }
 
   /* ---------- 9. Footer year ---------- */
