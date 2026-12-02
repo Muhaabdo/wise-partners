@@ -359,6 +359,7 @@ button,input,select{font:inherit}
 .lp-chip:focus-visible{box-shadow:0 0 0 3px var(--lp-amber)}
 .lp-noscroll{overflow:hidden}
 .lp-modal{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:16px}
+.lp-modal[hidden]{display:none}
 .lp-modal__backdrop{position:absolute;inset:0;background:rgba(6,20,64,.62);opacity:0;transition:opacity .2s}
 .lp-modal__box{position:relative;width:min(440px,100%);max-height:calc(100dvh - 32px);overflow:auto;background:#fff;border-radius:18px;padding:28px 24px 20px;box-shadow:0 24px 60px rgba(6,20,64,.35);border-top:5px solid var(--lp-amber);opacity:0;transform:translateY(14px) scale(.98);transition:opacity .2s,transform .2s}
 .lp-modal.is-open .lp-modal__backdrop{opacity:1}
