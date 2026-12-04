@@ -413,3 +413,12 @@ button,input,select{font:inherit}
 .lp-cc-name{flex:1}
 .lp-cc-dial{color:var(--lp-muted);font-size:.88rem}
 .lp-cc-list .lp-cc-empty{cursor:default;color:var(--lp-muted);justify-content:center}
+
+/* ===== v6: slimmer navbar ===== */
+:root{--lp-header-h:54px}
+.lp-header .lp-logo{font-size:1.05rem;gap:7px}
+.lp-header .lp-logo__mark{width:30px;height:30px;border-radius:8px;font-size:.9rem}
+.lp-header__actions{gap:6px}
+.lp-header__actions .lp-btn{min-height:38px;padding-inline:14px;font-size:.9rem;gap:6px}
+.lp-header__actions .lp-btn svg{width:17px;height:17px}
+@media (max-width:767px){.lp-header__actions .lp-btn{inline-size:38px;padding:0}}
